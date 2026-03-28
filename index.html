@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI短影音競賽腳本創作APP - TONY STUDIO</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <!-- Mammoth.js for Word files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        .slate-gradient {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .loading-dots:after {
+            content: '.';
+            animation: dots 1s steps(5, end) infinite;
+        }
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60% { content: '...'; }
+            80%, 100% { content: ''; }
+        }
+    </style>
+</head>
+<body class="text-slate-900">
+
+    <!-- Top Navigation / API Key Management -->
+    <nav class="sticky top-0 z-50 bg-slate-900 border-b border-slate-800 px-6 py-3 flex flex-col md:flex-row items-center justify-between gap-4 shadow-md">
+        <div class="flex items-center gap-3">
+            <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="h-10">
+            <h1 class="text-xl font-bold tracking-tight text-white">AI短影音競賽腳本創作 <span class="text-slate-400">APP</span></h1>
+        </div>
+        
+        <div id="apiContainer" class="flex items-center gap-2 w-full md:w-auto bg-slate-800 rounded-lg px-3 py-1.5 border border-slate-700 transition-all">
+            <div id="apiStatusLight" class="w-2 h-2 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]" title="未輸入或無效的 API Key"></div>
+            <i data-lucide="key" class="w-4 h-4 text-slate-400"></i>
+            <input type="password" id="apiKey" placeholder="輸入 Google Gemini API Key" class="bg-transparent border-none outline-none text-sm w-full md:w-64 text-white placeholder-slate-500">
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" title="前往 Google AI Studio 免費獲取" class="flex items-center gap-1 text-xs text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap bg-slate-700/50 px-2 py-1 rounded">
+                <i data-lucide="external-link" class="w-3 h-3"></i> 免費獲取 API Key
+            </a>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Config & Upload -->
+        <aside class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- Parameters Section -->
+            <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div class="flex items-center gap-2 mb-6">
+                    <div class="p-2 bg-slate-100 rounded-lg text-slate-700">
+                        <i data-lucide="settings-2" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-lg font-bold">腳本需求設定</h2>
+                </div>
+
+                <div class="space-y-5">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-2">影片時長 (15-180秒)</label>
+                            <div class="relative">
+                                <input type="number" id="videoLength" min="15" max="180" value="60" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-slate-400 outline-none transition-all">
+                                <span class="absolute right-4 top-2.5 text-slate-400 text-sm">SEC</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-2">影片畫面比例</label>
+                            <select id="aspectRatio" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-slate-400 outline-none appearance-none">
+                                <option value="16:9">16:9 (橫式影片)</option>
+                                <option value="9:16">9:16 (直式短影音)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">影片腳本情緒風格</label>
+                        <select id="scriptStyle" onchange="toggleCustomStyle()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-slate-400 outline-none appearance-none">
+                            <option value="熱血勵志">熱血勵志</option>
+                            <option value="幽默風趣">幽默風趣</option>
+                            <option value="感人肺腑">感人肺腑</option>
+                            <option value="專業商務">專業商務</option>
+                            <option value="懸疑反轉">懸疑反轉</option>
+                            <option value="日常紀錄">日常紀錄</option>
+                            <option value="永續減碳零廢棄環保">永續減碳零廢棄環保</option>
+                            <option value="地球永續生物多樣性">地球永續生物多樣性</option>
+                            <option value="其他">其他 (自行填寫)</option>
+                        </select>
+                        <input type="text" id="customScriptStyle" class="hidden mt-3 w-full bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2 focus:ring-2 focus:ring-indigo-400 outline-none transition-all text-sm placeholder-indigo-300 text-indigo-900" placeholder="請輸入您想要的腳本情緒風格...">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">繪畫視覺風格</label>
+                        <select id="artStyle" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-slate-400 outline-none">
+                            <option value="4K 電影寫實">4K 電影寫實</option>
+                            <option value="3D 迪士尼卡通">3D 迪士尼卡通</option>
+                            <option value="日式動漫風">日式動漫風</option>
+                            <option value="極簡扁平">極簡扁平</option>
+                            <option value="賽博龐克">賽博龐克</option>
+                            <option value="古典水墨">古典水墨</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">目標生成平台 <span class="text-xs text-amber-600 font-bold ml-1">(SMART 時間模組)</span></label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="setPlatform('SORA2', this)" class="platform-btn px-4 py-2 text-sm border border-slate-800 rounded-xl bg-slate-800 text-white hover:bg-slate-700 transition-colors">SORA2</button>
+                            <button onclick="setPlatform('KLINGAI', this)" class="platform-btn px-4 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-600 hover:bg-slate-50 transition-colors">KLINGAI</button>
+                            <button onclick="setPlatform('VEO3', this)" class="platform-btn px-4 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-600 hover:bg-slate-50 transition-colors">VEO3</button>
+                            <button onclick="setPlatform('Grok', this)" class="platform-btn px-4 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-600 hover:bg-slate-50 transition-colors">Grok</button>
+                        </div>
+                        <!-- 動態顯示平台規則說明的區塊 -->
+                        <div id="platformDescription" class="mt-3 text-xs text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-200 leading-relaxed transition-all">
+                            <span class="font-bold text-slate-700">【SORA2 專屬規則】</span><br>分成 10 秒或 15 秒一個影片片段，每個片段可以有不同的分鏡及攝影運鏡。
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">腳本需求補充說明 <span class="text-xs text-indigo-600 ml-1">(核心觀點)</span></label>
+                        <textarea id="additionalRequirements" rows="4" placeholder="請在此填寫核心觀點的不同之處，AI 將會以此建構整個故事的細膩度與深度..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-slate-400 outline-none transition-all custom-scrollbar"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <!-- File Upload Section -->
+            <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="p-2 bg-slate-100 rounded-lg text-slate-700">
+                        <i data-lucide="file-up" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-lg font-bold">上傳競賽簡章</h2>
+                </div>
+                
+                <div id="dropZone" class="border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center hover:border-slate-400 transition-all cursor-pointer group">
+                    <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.jpg,.png" class="hidden">
+                    <div class="flex flex-col items-center gap-3">
+                        <i data-lucide="cloud-upload" class="w-10 h-10 text-slate-300 group-hover:text-slate-500 transition-colors"></i>
+                        <p class="text-sm text-slate-500">拖曳檔案至此或 <span class="text-slate-800 font-bold">點擊上傳</span></p>
+                        <p class="text-xs text-slate-400">支援 PDF, WORD, TXT, 圖檔</p>
+                    </div>
+                </div>
+
+                <div id="fileList" class="mt-4 space-y-2 max-h-40 overflow-y-auto custom-scrollbar">
+                    <!-- Files will appear here -->
+                </div>
+            </section>
+
+            <!-- History Section -->
+            <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="p-2 bg-slate-100 rounded-lg text-slate-700">
+                        <i data-lucide="history" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-lg font-bold">歷史腳本紀錄</h2>
+                </div>
+                <div id="historyList" class="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+                    <!-- History items will be injected here -->
+                    <div class="text-center py-4 text-xs text-slate-400">尚無歷史紀錄</div>
+                </div>
+            </section>
+
+            <!-- Creator Profile -->
+            <section class="bg-slate-800 text-white rounded-2xl p-6 shadow-lg overflow-hidden relative">
+                <div class="relative z-10">
+                    <div class="flex items-center gap-4 mb-4">
+                        <img src="https://i.postimg.cc/Gh8Zt7SX/S_56844323.jpg" alt="TONY 老師" class="w-16 h-16 rounded-full border-2 border-slate-400 object-cover">
+                        <div>
+                            <h3 class="font-bold text-lg">TONY 楊文澤 老師</h3>
+                            <p class="text-xs text-slate-300">資深數位行銷科技顧問 / AI 創作者</p>
+                        </div>
+                    </div>
+                    <div class="text-xs text-slate-300 space-y-1 leading-relaxed">
+                        <p>▪ 龍華科大 數位行銷講師</p>
+                        <p>▪ 智策慧 品牌行銷科技顧問</p>
+                        <p>▪ 前宏碁集團建碁 AOPEN 全球行銷總監</p>
+                        <p>▪ 台大 EMBA / 美國 ASU 互動多媒體設計</p>
+                    </div>
+                </div>
+                <div class="absolute -right-10 -bottom-10 opacity-10">
+                    <i data-lucide="users" class="w-40 h-40"></i>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Right Column: Output -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col h-[calc(100vh-180px)]">
+                <!-- Toolbar -->
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 rounded-t-2xl">
+                    <div class="flex items-center gap-2">
+                        <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                        <div class="w-3 h-3 rounded-full bg-amber-400"></div>
+                        <div class="w-3 h-3 rounded-full bg-green-400"></div>
+                        <span class="ml-2 text-xs font-medium text-slate-400 uppercase tracking-widest">Script Output</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="downloadScript()" id="downloadBtn" class="hidden flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-white rounded-lg transition-all border border-transparent hover:border-slate-200">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> 匯出 Word
+                        </button>
+                        <button onclick="generateScript()" id="genBtn" class="flex items-center gap-1.5 px-5 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition-all shadow-md active:scale-95 disabled:opacity-50 disabled:pointer-events-none">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i> 生成腳本
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Display Area -->
+                <div id="outputArea" class="flex-1 overflow-y-auto p-6 custom-scrollbar bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:20px_20px]">
+                    <div id="emptyState" class="h-full flex flex-col items-center justify-center text-slate-400 gap-4">
+                        <i data-lucide="scroll-text" class="w-16 h-16 opacity-20"></i>
+                        <div class="text-center">
+                            <p class="font-medium text-slate-500">尚未生成內容</p>
+                            <p class="text-sm">設定參數並點擊「生成腳本」按鈕開始創作</p>
+                        </div>
+                    </div>
+                    
+                    <div id="loadingState" class="hidden h-full flex flex-col items-center justify-center gap-5">
+                        <div class="relative">
+                            <div class="w-16 h-16 border-4 border-slate-200 border-t-amber-500 rounded-full animate-spin"></div>
+                            <i data-lucide="brain-circuit" class="w-8 h-8 text-amber-500 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></i>
+                        </div>
+                        <div class="text-center space-y-2">
+                            <p class="text-slate-800 font-bold text-lg loading-dots">2.5 Flash 深度推理中，依據平台特性建構分鏡</p>
+                            <p class="text-slate-500 text-sm bg-slate-100 py-1.5 px-4 rounded-full inline-block">
+                                耗時約 5~20 秒，目前已執行 <span id="timerText" class="font-mono text-amber-600 font-bold text-base">0</span> 秒...
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="scriptContent" class="hidden space-y-8 animate-in fade-in duration-500">
+                        <!-- Dynamic Content Injection -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <footer class="text-center py-4 border-t border-slate-200 mt-auto">
+                <p class="text-xs text-slate-400 tracking-wide uppercase">
+                    © 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計. All Rights Reserved.
+                </p>
+            </footer>
+        </div>
+    </main>
+
+    <!-- Error Modal -->
+    <div id="errorModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl scale-in-center">
+            <div class="flex items-center gap-3 text-red-600 mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h3 class="text-lg font-bold">發生錯誤</h3>
+            </div>
+            <p id="errorMessage" class="text-slate-600 text-sm mb-6 leading-relaxed"></p>
+            <button onclick="closeError()" class="w-full py-2.5 bg-slate-800 text-white font-bold rounded-xl hover:bg-slate-700 transition-all">確認</button>
+        </div>
+    </div>
+
+    <script>
+        // Initialization
+        lucide.createIcons();
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileListDisplay = document.getElementById('fileList');
+        let selectedPlatform = 'SORA2';
+        let uploadedFiles = [];
+        let extractedData = "";
+
+        // Handle Custom Script Style Input visibility
+        function toggleCustomStyle() {
+            const select = document.getElementById('scriptStyle');
+            const customInput = document.getElementById('customScriptStyle');
+            if (select.value === '其他') {
+                customInput.classList.remove('hidden');
+                customInput.focus();
+            } else {
+                customInput.classList.add('hidden');
+            }
+        }
+
+        // API Key UI Feedback
+        const apiKeyInput = document.getElementById('apiKey');
+        const apiStatusLight = document.getElementById('apiStatusLight');
+        const apiContainer = document.getElementById('apiContainer');
+
+        if(apiKeyInput) {
+            apiKeyInput.addEventListener('input', (e) => {
+                const val = e.target.value.trim();
+                
+                if (!apiStatusLight || !apiContainer) return;
+                
+                if (val.length > 30) {
+                    apiStatusLight.classList.remove('bg-red-500', 'animate-pulse', 'shadow-[0_0_8px_rgba(239,68,68,0.6)]');
+                    apiStatusLight.classList.add('bg-green-500', 'shadow-[0_0_8px_rgba(34,197,94,0.6)]');
+                    apiStatusLight.title = "API Key 格式正確";
+                    apiContainer.classList.add('border-green-500/50');
+                } else {
+                    apiStatusLight.classList.remove('bg-green-500', 'shadow-[0_0_8px_rgba(34,197,94,0.6)]');
+                    apiStatusLight.classList.add('bg-red-500', 'animate-pulse', 'shadow-[0_0_8px_rgba(239,68,68,0.6)]');
+                    apiStatusLight.title = "未輸入或無效的 API Key";
+                    apiContainer.classList.remove('border-green-500/50');
+                }
+            });
+        }
+
+        // --- Local Storage History Management ---
+        const HISTORY_KEY = 'tony_studio_scripts';
+
+        function loadHistory() {
+            const historyListEl = document.getElementById('historyList');
+            const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            
+            if (history.length === 0) {
+                historyListEl.innerHTML = '<div class="text-center py-4 text-xs text-slate-400">尚無歷史紀錄</div>';
+                return;
+            }
+
+            historyListEl.innerHTML = history.map((item, index) => `
+                <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl hover:border-slate-300 transition-all group">
+                    <div class="flex-1 min-w-0 cursor-pointer" onclick="loadHistoryScript(${index})">
+                        <h4 class="text-sm font-bold text-slate-700 truncate">${item.title}</h4>
+                        <p class="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                            <i data-lucide="clock" class="w-3 h-3"></i> ${item.date}
+                        </p>
+                    </div>
+                    <button onclick="deleteHistoryScript(${index})" class="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="刪除紀錄">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function saveToHistory(data) {
+            let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            
+            const now = new Date();
+            const dateStr = `${now.getMonth()+1}/${now.getDate()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+            
+            const newItem = {
+                title: data.title || "未命名腳本",
+                date: dateStr,
+                data: data
+            };
+            
+            history.unshift(newItem);
+            
+            if (history.length > 20) {
+                history = history.slice(0, 20);
+            }
+            
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            loadHistory();
+        }
+
+        function loadHistoryScript(index) {
+            const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            const item = history[index];
+            if (item && item.data) {
+                document.getElementById('emptyState').classList.add('hidden');
+                document.getElementById('loadingState').classList.add('hidden');
+                displayScript(item.data);
+            }
+        }
+
+        function deleteHistoryScript(index) {
+            let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            history.splice(index, 1);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            loadHistory();
+        }
+        // --- End of History Management ---
+
+        // UI Helpers
+        function setPlatform(platform, btn) {
+            selectedPlatform = platform;
+            
+            // 重新賦予安全的樣式，移除會衝突的 hover 樣式
+            document.querySelectorAll('.platform-btn').forEach(b => {
+                b.className = 'platform-btn px-4 py-2 text-sm border border-slate-200 rounded-xl bg-white text-slate-600 hover:bg-slate-50 transition-colors';
+            });
+            
+            // 設定點擊後的深色狀態
+            btn.className = 'platform-btn px-4 py-2 text-sm border border-slate-800 rounded-xl bg-slate-800 text-white hover:bg-slate-700 transition-colors';
+            
+            // 更新下方說明文字
+            const descEl = document.getElementById('platformDescription');
+            if (descEl) {
+                if (platform === 'SORA2') {
+                    descEl.innerHTML = '<span class="font-bold text-slate-700">【SORA2 專屬規則】</span><br>分成 10 秒或 15 秒一個影片片段，每個片段可以有不同的分鏡及攝影運鏡。';
+                } else if (platform === 'KLINGAI') {
+                    descEl.innerHTML = '<span class="font-bold text-slate-700">【KLINGAI 專屬規則】</span><br>時間最為彈性，可依照內容自由調整 3 秒到 15 秒。';
+                } else if (platform === 'VEO3') {
+                    descEl.innerHTML = '<span class="font-bold text-slate-700">【VEO3 專屬規則】</span><br>固定 8 秒一個影片片段，每個片段建議 1-2 個分鏡及攝影運鏡。';
+                } else if (platform === 'Grok') {
+                    descEl.innerHTML = '<span class="font-bold text-slate-700">【Grok 專屬規則】</span><br>分成 6 秒或 10 秒一個影片片段，每個片段可以有不同的分鏡及攝影運鏡。';
+                }
+            }
+        }
+
+        function showError(msg) {
+            document.getElementById('errorMessage').textContent = msg;
+            document.getElementById('errorModal').classList.remove('hidden');
+        }
+
+        function closeError() {
+            document.getElementById('errorModal').classList.add('hidden');
+        }
+
+        // File Processing
+        dropZone.onclick = () => fileInput.click();
+        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('border-slate-800'); };
+        dropZone.ondragleave = () => dropZone.classList.remove('border-slate-800');
+        dropZone.ondrop = (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-slate-800');
+            handleFiles(e.dataTransfer.files);
+        };
+        fileInput.onchange = (e) => handleFiles(e.target.files);
+
+        async function handleFiles(files) {
+            for (const file of files) {
+                const id = Math.random().toString(36).substr(2, 9);
+                const fileObj = { id, name: file.name, type: file.type, status: 'processing' };
+                uploadedFiles.push(fileObj);
+                renderFileList();
+
+                try {
+                    let content = "";
+                    if (file.type === 'text/plain') {
+                        content = await file.text();
+                    } else if (file.type === 'application/pdf') {
+                        content = await extractPDFText(file);
+                    } else if (file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                        content = await extractWordText(file);
+                    } else if (file.type.startsWith('image/')) {
+                        content = await fileToBase64(file); 
+                        fileObj.isImage = true;
+                        fileObj.base64 = content;
+                        content = `[圖片檔案：${file.name}]`;
+                    }
+                    
+                    fileObj.content = content;
+                    fileObj.status = 'ready';
+                } catch (err) {
+                    fileObj.status = 'error';
+                }
+                renderFileList();
+            }
+        }
+
+        function renderFileList() {
+            fileListDisplay.innerHTML = uploadedFiles.map(f => `
+                <div class="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-lg group">
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <i data-lucide="${f.type.startsWith('image/') ? 'image' : 'file-text'}" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                        <span class="text-xs truncate text-slate-600 font-medium">${f.name}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        ${f.status === 'processing' ? '<div class="w-3 h-3 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin"></div>' : ''}
+                        ${f.status === 'ready' ? '<i data-lucide="check-circle" class="w-3.5 h-3.5 text-green-500"></i>' : ''}
+                        ${f.status === 'error' ? '<i data-lucide="x-circle" class="w-3.5 h-3.5 text-red-500"></i>' : ''}
+                        <button onclick="removeFile('${f.id}')" class="p-1 hover:bg-slate-200 rounded text-slate-400 hover:text-red-500 transition-colors">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function removeFile(id) {
+            uploadedFiles = uploadedFiles.filter(f => f.id !== id);
+            renderFileList();
+        }
+
+        function extractPDFText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = async () => {
+                    try {
+                        const pdfData = new Uint8Array(reader.result);
+                        const pdf = await pdfjsLib.getDocument({ data: pdfData }).promise;
+                        let text = "";
+                        for (let i = 1; i <= pdf.numPages; i++) {
+                            const page = await pdf.getPage(i);
+                            const content = await page.getTextContent();
+                            text += content.items.map(item => item.str).join(" ") + "\n";
+                        }
+                        resolve(text);
+                    } catch (e) { reject(e); }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function extractWordText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    try {
+                        const result = await mammoth.extractRawText({ arrayBuffer: e.target.result });
+                        resolve(result.value);
+                    } catch (e) { reject(e); }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // Gemini API Integration
+        async function generateScript() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            if (!apiKey) return showError("請輸入 Google Gemini API Key 才能開始生成腳本。");
+            if (uploadedFiles.length === 0) return showError("請至少上傳一份競賽簡章或參考資料。");
+
+            const videoLength = document.getElementById('videoLength').value;
+            const aspectRatio = document.getElementById('aspectRatio').value;
+            
+            const rawScriptStyle = document.getElementById('scriptStyle').value;
+            const customScriptStyle = document.getElementById('customScriptStyle').value;
+            const scriptStyle = rawScriptStyle === '其他' ? (customScriptStyle || '綜合風格') : rawScriptStyle;
+            
+            const artStyle = document.getElementById('artStyle').value;
+            
+            const additionalReqElement = document.getElementById('additionalRequirements');
+            const additionalReq = additionalReqElement ? additionalReqElement.value : '';
+
+            const btn = document.getElementById('genBtn');
+            const outputArea = document.getElementById('outputArea');
+
+            // UI Switch
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('loadingState').classList.remove('hidden');
+            document.getElementById('scriptContent').classList.add('hidden');
+            btn.disabled = true;
+
+            // 啟動計時器 
+            let seconds = 0;
+            const initialTimerEl = document.getElementById('timerText');
+            if (initialTimerEl) initialTimerEl.textContent = seconds;
+            
+            const timerInterval = setInterval(() => {
+                seconds++;
+                const timerEl = document.getElementById('timerText');
+                if (timerEl) timerEl.textContent = seconds;
+            }, 1000);
+
+            const textContents = uploadedFiles.filter(f => !f.isImage).map(f => f.content).join("\n\n---\n\n");
+            const images = uploadedFiles.filter(f => f.isImage);
+
+            // SMART 時間模組邏輯動態生成
+            let platformTimeRules = "";
+            if (selectedPlatform === 'SORA2') {
+                platformTimeRules = "【SORA2 專屬規則】：切分每個影片片段 (scenes) 的 duration 必須剛好為 10 秒或 15 秒。每個片段內允許設計多個不同的分鏡與攝影運鏡。";
+            } else if (selectedPlatform === 'KLINGAI') {
+                platformTimeRules = "【KLINGAI 專屬規則】：切分每個影片片段 (scenes) 的 duration 極度彈性，請依據劇情張力自由設定為 3 秒到 15 秒之間。";
+            } else if (selectedPlatform === 'VEO3') {
+                platformTimeRules = "【VEO3 專屬規則】：切分每個影片片段 (scenes) 的 duration 必須固定剛好為 8 秒。每個片段內只能規劃 1 到 2 個分鏡與攝影運鏡。";
+            } else if (selectedPlatform === 'Grok') {
+                platformTimeRules = "【Grok 專屬規則】：切分每個影片片段 (scenes) 的 duration 必須剛好為 6 秒或 10 秒。每個片段內允許設計多個不同的分鏡與攝影運鏡。";
+            }
+
+            const prompt = `你現在是頂尖的影音競賽腳本顧問與電影級導演。請根據以下競賽簡章內容及使用者要求，撰寫一個極度詳盡、邏輯連貫的短影音腳本。
+            
+            [競賽簡章與參考資料]
+            ${textContents}
+            
+            [使用者設定 - 絕對嚴格遵守]
+            - 影片總時長: ${videoLength} 秒
+            - 影片畫面比例: ${aspectRatio}
+            - 影片腳本情緒風格: ${scriptStyle}
+            - 繪畫視覺風格: ${artStyle}
+            - 目標生成平台: ${selectedPlatform}
+            - 腳本需求補充說明 (極重要核心觀點): ${additionalReq || '無特別補充'}
+            
+            [腳本結構與極致專業要求]
+            1. 短影音黃金架構策略 (極度重要)：
+               請將使用者的「腳本需求補充說明」深度融合，並將影片嚴格劃分為四個黃金階段。請在 \`narrativeStructure\` 中詳細寫出這四個階段的具體策略：
+               - HOOK (開頭前 3-5 秒)：如何瞬間抓住眼球、製造痛點或強烈共鳴。
+               - 承接 (Development)：如何展開主題、帶入情境或主角困境。
+               - 轉折 (Turn)：如何製造懸念、提出核心知識點或顛覆性解決方案 (此處為影片高潮)。
+               - CTA (呼籲與金句)：結尾的行動呼籲，並務必留下一句讓人印象深刻的金句總結。
+            2. 前置視覺設定集 (Visual Bible)：
+               在分鏡開始前，先定義：
+               - 每一位主角的「定裝圖 Prompt」：明確包含「角色設定圖 (Character design sheet)」、「全身的正面、側面、背面 (full-body front, side, and back views)」、「6種臉部表情 (6 facial expressions)」，強制加入「使用純白背景 (pure white background)」，並強烈展現「${artStyle}」視覺風格。此定裝部分請一律強制要求「16:9 橫式畫面比例 (--ar 16:9 或 16:9 aspect ratio)」。
+               - 每一個關鍵場景的「概念圖 Prompt」：極度詳盡描述光影、建築、氛圍，必須符合「${artStyle}」風格，並同樣強制要求「16:9 橫式畫面比例 (16:9 aspect ratio)」。若有文字，強制「僅限使用英文 (English text only)」。
+            3. 專業配樂指導 (Suno AI Prompt) - 極度重要：
+               影片的靈魂在於音樂。請化身電影配樂總監：
+               - 提供 \`overallBgmPrompt\`：這是一段給 Suno AI 的全片完整背景音樂英文提示詞，需精準判斷腳本氛圍，包含曲風 (Genre)、節奏 (Tempo)、配器 (Instruments) 與情緒 (Mood) (例如：Cinematic epic orchestral, building tension, fast tempo, heavy percussion)。
+               - 針對後續【每一個分鏡】，請在 \`sunoPrompt\` 欄位中填寫該段落專屬的「英文音樂情緒變化提示詞」(例如：sudden silence, soft piano drops, beat drops)，確保配樂與腳本的起承轉合完美咬合。
+            4. SMART 平台時間模組 (絕對嚴格遵守)：
+               ${platformTimeRules}
+            5. 視覺與腳本高度一致性 (策略落地)：
+               後續【每一個分鏡】都必須明確標示 \`narrativeStage\` (例如填寫 "HOOK階段", "承接階段", "轉折階段", "CTA階段")。
+               該分鏡裡的「視覺分鏡 Visuals」、主角與環境設定，必須與「前置視覺設定集」完全對應。分鏡的 Prompt 必須標示「${artStyle}」風格與使用者指定的「${aspectRatio}」影片比例。
+            6. 輸出格式 (嚴格防呆指令): 請務必以 JSON 格式輸出。**絕對禁止省略任何欄位，每一個 JSON 鍵值 (包含 visualDescription, camera, audio, subtitle 等) 都必須完整提供具體內容，絕不允許輸出 null 或空白！**`;
+
+            // Build request contents
+            const parts = [{ text: prompt }];
+            images.forEach(img => {
+                parts.push({
+                    inlineData: {
+                        mimeType: img.type,
+                        data: img.base64
+                    }
+                });
+            });
+
+            const payload = {
+                contents: [{ parts }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            title: { type: "STRING" },
+                            summary: { type: "STRING" },
+                            overallBgmPrompt: { type: "STRING", description: "全片完整的 Suno AI 背景音樂提示詞 (英文)" },
+                            visualAssets: {
+                                type: "OBJECT",
+                                properties: {
+                                    characters: {
+                                        type: "ARRAY",
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                name: { type: "STRING" },
+                                                designPromptZh: { type: "STRING" },
+                                                designPromptEn: { type: "STRING" }
+                                            },
+                                            required: ["name", "designPromptZh", "designPromptEn"]
+                                        }
+                                    },
+                                    environments: {
+                                        type: "ARRAY",
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                name: { type: "STRING" },
+                                                designPromptZh: { type: "STRING" },
+                                                designPromptEn: { type: "STRING" }
+                                            },
+                                            required: ["name", "designPromptZh", "designPromptEn"]
+                                        }
+                                    }
+                                }
+                            },
+                            narrativeStructure: {
+                                type: "OBJECT",
+                                properties: {
+                                    hook: { type: "STRING" },
+                                    development: { type: "STRING" },
+                                    turn: { type: "STRING" },
+                                    cta: { type: "STRING" }
+                                },
+                                required: ["hook", "development", "turn", "cta"]
+                            },
+                            scenes: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        sceneNumber: { type: "NUMBER" },
+                                        narrativeStage: { type: "STRING" },
+                                        duration: { type: "NUMBER" },
+                                        element: { type: "STRING" },
+                                        visualDescription: { type: "STRING" },
+                                        protagonist: { type: "STRING" },
+                                        setting: { type: "STRING" },
+                                        camera: { type: "STRING" },
+                                        audio: { type: "STRING" },
+                                        music: { type: "STRING" },
+                                        subtitle: { type: "STRING" },
+                                        sunoPrompt: { type: "STRING", description: "該分鏡專屬的分段音樂情緒變化提示詞 (英文)" },
+                                        platformPrompt: { type: "STRING" },
+                                        imagePromptZh: { type: "STRING" },
+                                        imagePromptEn: { type: "STRING" }
+                                    },
+                                    // 關鍵修復：強制所有細節欄位皆為必填，阻斷 AI 偷懶省略
+                                    required: ["sceneNumber", "narrativeStage", "duration", "element", "visualDescription", "protagonist", "setting", "camera", "audio", "music", "subtitle", "sunoPrompt", "platformPrompt", "imagePromptZh", "imagePromptEn"]
+                                }
+                            }
+                        },
+                        required: ["title", "overallBgmPrompt", "visualAssets", "narrativeStructure", "scenes"]
+                    }
+                }
+            };
+
+            try {
+                const response = await callGeminiWithRetry(apiKey, payload);
+                saveToHistory(response); 
+                displayScript(response);
+            } catch (err) {
+                showError("腳本生成中斷：" + err.message);
+                document.getElementById('emptyState').classList.remove('hidden');
+            } finally {
+                clearInterval(timerInterval);
+                document.getElementById('loadingState').classList.add('hidden');
+                btn.disabled = false;
+            }
+        }
+
+        async function callGeminiWithRetry(apiKey, payload, retries = 2) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    
+                    if (!res.ok) {
+                        if (res.status === 400 || res.status === 403) {
+                            throw new Error(`[致命錯誤] 伺服器拒絕 (代碼 ${res.status}): ${data.error?.message || "請檢查您的 API Key 是否有效。"}`);
+                        }
+                        throw new Error(data.error?.message || "伺服器繁忙");
+                    }
+                    
+                    const textResponse = data.candidates[0].content.parts[0].text;
+                    try {
+                        let cleaned = textResponse.replace(/```json/gi, '').replace(/```/g, '').trim();
+                        return JSON.parse(cleaned);
+                    } catch (parseErr) {
+                        throw new Error(`[致命錯誤] AI 產出的格式無法解析。建議縮短影片時長或減少細節要求。`);
+                    }
+                } catch (err) {
+                    if (err.message.includes('[致命錯誤]')) {
+                        throw new Error(err.message.replace('[致命錯誤] ', ''));
+                    }
+                    if (i === retries - 1) throw err;
+                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1500));
+                }
+            }
+        }
+
+        function displayScript(data) {
+            window.lastScriptData = data; 
+            const container = document.getElementById('scriptContent');
+            const aspectRatio = document.getElementById('aspectRatio').value;
+            const scriptStyleElement = document.getElementById('scriptStyle');
+            const scriptStyle = scriptStyleElement.value === '其他' ? (document.getElementById('customScriptStyle').value || '綜合風格') : scriptStyleElement.value;
+            
+            // 構建 Suno 配樂 HTML
+            let sunoHTML = '';
+            if (data.overallBgmPrompt) {
+                sunoHTML = `
+                <div class="bg-violet-50 border border-violet-100 rounded-2xl p-6 shadow-sm mb-6">
+                    <div class="flex items-center gap-2 mb-4">
+                        <i data-lucide="music" class="w-6 h-6 text-violet-600"></i>
+                        <h3 class="text-lg font-bold text-violet-900">🎵 專屬配樂設定 (Suno AI BGM)</h3>
+                    </div>
+                    <p class="text-xs text-violet-600 mb-4 font-medium">💡 TONY老師專業提示：請將以下英文提示詞直接複製到 Suno AI，生成完美契合影片風格與核心觀點的專屬配樂。</p>
+                    <div class="group/prompt relative bg-slate-900 p-4 rounded-xl shadow-inner">
+                        <p class="text-[10px] font-bold text-violet-400 mb-2 uppercase tracking-widest">全片完整配樂 Prompt</p>
+                        <p class="text-[13px] text-slate-200 font-mono leading-relaxed pr-8">${data.overallBgmPrompt}</p>
+                        <button onclick="copyToClipboard('${(data.overallBgmPrompt || '').replace(/'/g, "\\'")}')" class="absolute right-4 top-4 text-violet-400 hover:text-white opacity-0 group-hover/prompt:opacity-100 transition-opacity"><i data-lucide="copy" class="w-5 h-5"></i></button>
+                    </div>
+                </div>
+                `;
+            }
+
+            // 構建視覺設定集 HTML
+            let visualAssetsHTML = '';
+            if (data.visualAssets) {
+                visualAssetsHTML = `
+                <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-6 shadow-sm mb-6">
+                    <div class="flex items-center gap-2 mb-4">
+                        <i data-lucide="palette" class="w-6 h-6 text-indigo-600"></i>
+                        <h3 class="text-lg font-bold text-indigo-900">🎨 視覺設定集 (Visual Bible) - <span class="text-indigo-600 text-sm">16:9 橫式定裝</span></h3>
+                    </div>
+                    <p class="text-xs text-indigo-600 mb-6 font-medium">💡 TONY老師專業提示：請先使用以下提示詞產出角色定裝圖與場景概念圖，確保後續分鏡生成風格一致。</p>
+                    
+                    <div class="space-y-6">
+                        ${data.visualAssets.characters ? data.visualAssets.characters.map(c => `
+                            <div class="bg-white rounded-xl p-4 shadow-sm border border-indigo-50">
+                                <h4 class="text-sm font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">🧑‍🎤 角色定裝：${c.name || '未命名角色'}</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="group/prompt relative bg-slate-50 p-3 rounded-lg border border-slate-100">
+                                        <p class="text-[10px] font-bold text-indigo-500 mb-1">中文定裝提示詞：</p>
+                                        <p class="text-[11px] text-slate-600 font-mono leading-relaxed pr-6">${c.designPromptZh || 'AI 正在思考中...'}</p>
+                                        <button onclick="copyToClipboard('${(c.designPromptZh || '').replace(/'/g, "\\'")}')" class="absolute right-2 top-3 text-indigo-400 hover:text-indigo-600 opacity-0 group-hover/prompt:opacity-100 transition-opacity"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                    </div>
+                                    <div class="group/prompt relative bg-slate-800 p-3 rounded-lg">
+                                        <p class="text-[10px] font-bold text-indigo-400 mb-1">English Prompt:</p>
+                                        <p class="text-[11px] text-slate-300 font-mono leading-relaxed pr-6">${c.designPromptEn || 'AI thinking...'}</p>
+                                        <button onclick="copyToClipboard('${(c.designPromptEn || '').replace(/'/g, "\\'")}')" class="absolute right-2 top-3 text-indigo-400 hover:text-white opacity-0 group-hover/prompt:opacity-100 transition-opacity"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('') : ''}
+                        
+                        ${data.visualAssets.environments ? data.visualAssets.environments.map(e => `
+                            <div class="bg-white rounded-xl p-4 shadow-sm border border-indigo-50">
+                                <h4 class="text-sm font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">🌄 場景設定：${e.name || '主場景'}</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="group/prompt relative bg-slate-50 p-3 rounded-lg border border-slate-100">
+                                        <p class="text-[10px] font-bold text-indigo-500 mb-1">中文概念圖提示詞：</p>
+                                        <p class="text-[11px] text-slate-600 font-mono leading-relaxed pr-6">${e.designPromptZh || 'AI 正在思考中...'}</p>
+                                        <button onclick="copyToClipboard('${(e.designPromptZh || '').replace(/'/g, "\\'")}')" class="absolute right-2 top-3 text-indigo-400 hover:text-indigo-600 opacity-0 group-hover/prompt:opacity-100 transition-opacity"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                    </div>
+                                    <div class="group/prompt relative bg-slate-800 p-3 rounded-lg">
+                                        <p class="text-[10px] font-bold text-indigo-400 mb-1">English Prompt:</p>
+                                        <p class="text-[11px] text-slate-300 font-mono leading-relaxed pr-6">${e.designPromptEn || 'AI thinking...'}</p>
+                                        <button onclick="copyToClipboard('${(e.designPromptEn || '').replace(/'/g, "\\'")}')" class="absolute right-2 top-3 text-indigo-400 hover:text-white opacity-0 group-hover/prompt:opacity-100 transition-opacity"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('') : ''}
+                    </div>
+                </div>
+                `;
+            }
+
+            // 構建黃金架構策略 HTML
+            let narrativeHTML = '';
+            if (data.narrativeStructure) {
+                const stageMap = {
+                    hook: { title: '1. HOOK (吸引)', color: 'border-l-rose-500', bg: 'bg-rose-50', text: 'text-rose-900', icon: 'zap' },
+                    development: { title: '2. 承接 (展開)', color: 'border-l-blue-500', bg: 'bg-blue-50', text: 'text-blue-900', icon: 'trending-up' },
+                    turn: { title: '3. 轉折 (懸念/知識點)', color: 'border-l-amber-500', bg: 'bg-amber-50', text: 'text-amber-900', icon: 'lightbulb' },
+                    cta: { title: '4. CTA (呼籲與金句)', color: 'border-l-emerald-500', bg: 'bg-emerald-50', text: 'text-emerald-900', icon: 'megaphone' }
+                };
+
+                narrativeHTML = `
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 mb-6">
+                    <div class="flex items-center gap-2 mb-4">
+                        <i data-lucide="layout-template" class="w-6 h-6 text-slate-800"></i>
+                        <h3 class="text-lg font-bold text-slate-800">📋 短影音黃金架構策略</h3>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-4 font-medium">基於您的「核心觀點補充說明」所建構的故事脈絡</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${Object.entries(data.narrativeStructure).map(([key, val]) => {
+                            const config = stageMap[key] || { title: key, color: 'border-l-slate-500', bg: 'bg-slate-50', text: 'text-slate-900', icon: 'file-text' };
+                            return `
+                                <div class="${config.bg} p-4 rounded-xl border-l-4 ${config.color} shadow-sm">
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <i data-lucide="${config.icon}" class="w-4 h-4 ${config.text} opacity-70"></i>
+                                        <p class="text-xs font-black ${config.text} uppercase tracking-widest">${config.title}</p>
+                                    </div>
+                                    <p class="text-sm font-medium text-slate-700 leading-snug">${val || '無特定策略'}</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="bg-slate-800 text-white p-6 rounded-2xl shadow-inner relative overflow-hidden mb-6">
+                    <div class="flex items-center gap-2 mb-2 relative z-10">
+                        <span class="bg-slate-700 text-slate-300 text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wider">${scriptStyle}</span>
+                        <span class="bg-amber-500 text-amber-900 text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wider">${selectedPlatform}</span>
+                    </div>
+                    <h2 class="text-2xl font-bold mb-2 relative z-10">${data.title || '未命名腳本'}</h2>
+                    <p class="text-slate-300 text-sm leading-relaxed relative z-10">${data.summary || "專業競賽腳本已生成。"}</p>
+                    <div class="absolute -right-8 -top-8 text-white/5">
+                        <i data-lucide="quote" class="w-32 h-32"></i>
+                    </div>
+                </div>
+
+                ${sunoHTML}
+                ${narrativeHTML}
+                ${visualAssetsHTML}
+
+                <div class="space-y-6">
+                    ${data.scenes.map(s => {
+                        let stageColor = 'bg-slate-700 text-slate-200 border-slate-600';
+                        if(s.narrativeStage) {
+                            if(s.narrativeStage.includes('HOOK')) stageColor = 'bg-rose-100 text-rose-700 border-rose-200';
+                            else if(s.narrativeStage.includes('承接')) stageColor = 'bg-blue-100 text-blue-700 border-blue-200';
+                            else if(s.narrativeStage.includes('轉折')) stageColor = 'bg-amber-100 text-amber-700 border-amber-200';
+                            else if(s.narrativeStage.includes('CTA')) stageColor = 'bg-emerald-100 text-emerald-700 border-emerald-200';
+                        }
+                        
+                        return `
+                        <div class="group bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:border-slate-400 transition-all">
+                            <div class="flex items-center justify-between px-6 py-3 bg-slate-50 border-b border-slate-100">
+                                <div class="flex items-center gap-3">
+                                    <span class="bg-slate-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">SCENE ${s.sceneNumber || '-'}</span>
+                                    ${s.narrativeStage ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded border ${stageColor}">${s.narrativeStage}</span>` : ''}
+                                    <span class="text-xs font-medium text-slate-500">${s.duration || 0}秒 | ${s.element || '腳本段落'}</span>
+                                </div>
+                                <button onclick="copyToClipboard('${(s.platformPrompt || '').replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-slate-800 transition-colors">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <div class="space-y-4">
+                                    <div>
+                                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">視覺分鏡 Visuals</h4>
+                                        <p class="text-sm text-slate-700 leading-relaxed font-medium">${s.visualDescription || '（AI 建構中，請參考提示詞）'}</p>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">主角 Protagonist</p>
+                                            <p class="text-xs text-slate-600">${s.protagonist || "無特定主角"}</p>
+                                        </div>
+                                        <div>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">運鏡 Camera</p>
+                                            <p class="text-xs text-slate-600">${s.camera || "固定鏡頭"}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="space-y-4">
+                                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                        <div class="flex justify-between items-start mb-2">
+                                            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">腳本字幕 Subtitle</h4>
+                                            ${s.sunoPrompt ? `
+                                            <div class="group/suno relative flex items-center gap-1 bg-violet-100 text-violet-700 px-2 py-1 rounded text-[10px] font-bold cursor-pointer" onclick="copyToClipboard('${s.sunoPrompt.replace(/'/g, "\\'")}')">
+                                                <i data-lucide="music" class="w-3 h-3"></i> 分段音樂指示
+                                                <div class="absolute right-0 bottom-full mb-1 hidden group-hover/suno:block w-48 p-2 bg-slate-800 text-white text-[10px] rounded shadow-lg z-20 font-mono leading-relaxed">
+                                                    ${s.sunoPrompt}
+                                                    <p class="text-violet-300 mt-1 text-[9px] border-t border-slate-600 pt-1">點擊即可複製</p>
+                                                </div>
+                                            </div>
+                                            ` : ''}
+                                        </div>
+                                        <p class="text-sm text-slate-800 font-bold italic">"${s.subtitle || '(無字幕)'}"</p>
+                                        <p class="text-xs text-slate-500 mt-2">口白: ${s.audio || '(無口白)'}</p>
+                                        <p class="text-[11px] text-slate-400 mt-2 border-t border-slate-200 pt-2">環境音效: ${s.music || '(無特殊音效)'}</p>
+                                    </div>
+                                    <div class="bg-slate-900 p-4 rounded-xl">
+                                        <h4 class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">${selectedPlatform} 動態影像 PROMPT</h4>
+                                        <p class="text-[11px] text-slate-300 font-mono leading-relaxed line-clamp-3 group-hover:line-clamp-none transition-all">${s.platformPrompt || 'Prompt generation failed'}</p>
+                                    </div>
+                                    <div class="bg-amber-50 p-4 rounded-xl border border-amber-100">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <h4 class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Nano Banana 2 靜態圖像 Prompt</h4>
+                                        </div>
+                                        <div class="space-y-2">
+                                            <div class="group/prompt relative">
+                                                <p class="text-[10px] font-bold text-amber-600 mb-1">中文：</p>
+                                                <p class="text-[11px] text-slate-700 font-mono leading-relaxed pr-6">${s.imagePromptZh || 'AI生成中...'}</p>
+                                                <button onclick="copyToClipboard('${(s.imagePromptZh || '').replace(/'/g, "\\'")}')" class="absolute right-0 top-4 text-amber-400 hover:text-amber-600 opacity-0 group-hover/prompt:opacity-100 transition-opacity"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                            </div>
+                                            <div class="group/prompt relative pt-2 border-t border-amber-200/50">
+                                                <p class="text-[10px] font-bold text-amber-600 mb-1">English:</p>
+                                                <p class="text-[11px] text-slate-700 font-mono leading-relaxed pr-6">${s.imagePromptEn || 'AI thinking...'}</p>
+                                                <button onclick="copyToClipboard('${(s.imagePromptEn || '').replace(/'/g, "\\'")}')" class="absolute right-0 top-4 text-amber-400 hover:text-amber-600 opacity-0 group-hover/prompt:opacity-100 transition-opacity"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            
+            container.classList.remove('hidden');
+            document.getElementById('downloadBtn').classList.remove('hidden');
+            lucide.createIcons();
+            container.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function copyToClipboard(text) {
+            try {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+            } catch (err) {}
+        }
+
+        function downloadScript() {
+            if (!window.lastScriptData) return;
+            const data = window.lastScriptData;
+            
+            const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>腳本匯出</title><style>body { font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; line-height: 1.6; color: #333; } .scene { border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 20px; } h2, h3, h4 { color: #1e293b; } .prompt-box { background-color: #f8fafc; padding: 10px; border-left: 4px solid #cbd5e1; margin-top: 10px; font-family: monospace; font-size: 12px;} .visual-asset { background-color: #eef2ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 5px solid #4f46e5; } .narrative-box { background-color: #f8fafc; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 20px; } .stage-tag { display: inline-block; padding: 2px 6px; background: #e2e8f0; font-size: 12px; border-radius: 4px; font-weight: bold; margin-left: 10px; } .suno-box { background-color: #f5f3ff; padding: 15px; border: 1px solid #ddd6fe; border-radius: 8px; margin-bottom: 20px; border-left: 5px solid #8b5cf6; }</style></head><body>";
+            const footer = "</body></html>";
+            
+            let html = "<h2>AI短影音競賽腳本</h2>";
+            html += "<h3>" + (data.title || '未命名腳本') + "</h3>";
+            html += "<p><strong>腳本摘要：</strong>" + (data.summary || '') + "</p><hr/>";
+            
+            // 加入匯出 Word 的 Suno 配樂設定
+            if (data.overallBgmPrompt) {
+                html += "<h3>🎵 專屬配樂設定 (Suno AI BGM)</h3>";
+                html += "<div class='suno-box'>";
+                html += "<p><strong>全片完整配樂 Prompt：</strong><br/><span style='font-family: monospace;'>" + data.overallBgmPrompt + "</span></p>";
+                html += "</div><hr/>";
+            }
+
+            // 加入匯出 Word 的黃金架構策略
+            if (data.narrativeStructure) {
+                html += "<h3>📋 短影音黃金架構策略</h3>";
+                html += "<div class='narrative-box'>";
+                html += "<p><strong>1. HOOK (吸引)：</strong><br/>" + (data.narrativeStructure.hook || '') + "</p>";
+                html += "<p><strong>2. 承接 (展開)：</strong><br/>" + (data.narrativeStructure.development || '') + "</p>";
+                html += "<p><strong>3. 轉折 (懸念/知識點)：</strong><br/>" + (data.narrativeStructure.turn || '') + "</p>";
+                html += "<p><strong>4. CTA (呼籲與金句)：</strong><br/>" + (data.narrativeStructure.cta || '') + "</p>";
+                html += "</div><hr/>";
+            }
+            
+            if (data.visualAssets) {
+                html += "<h3>🎨 視覺設定集 (Visual Bible)</h3>";
+                if (data.visualAssets.characters) {
+                    data.visualAssets.characters.forEach(c => {
+                        html += "<div class='visual-asset'>";
+                        html += "<h4>🧑‍🎤 角色定裝：" + (c.name || '未命名角色') + "</h4>";
+                        html += "<p><strong>中文提示詞：</strong><br/>" + (c.designPromptZh || '') + "</p>";
+                        html += "<p><strong>English Prompt：</strong><br/>" + (c.designPromptEn || '') + "</p>";
+                        html += "</div>";
+                    });
+                }
+                if (data.visualAssets.environments) {
+                    data.visualAssets.environments.forEach(e => {
+                        html += "<div class='visual-asset'>";
+                        html += "<h4>🌄 場景設定：" + (e.name || '主場景') + "</h4>";
+                        html += "<p><strong>中文提示詞：</strong><br/>" + (e.designPromptZh || '') + "</p>";
+                        html += "<p><strong>English Prompt：</strong><br/>" + (e.designPromptEn || '') + "</p>";
+                        html += "</div>";
+                    });
+                }
+                html += "<hr/>";
+            }
+
+            data.scenes.forEach(s => {
+                html += "<div class='scene'>";
+                let stageHtml = s.narrativeStage ? "<span class='stage-tag'>" + s.narrativeStage + "</span>" : "";
+                html += "<h4>SCENE " + (s.sceneNumber || '-') + " (" + (s.duration || 0) + "秒) - " + (s.element || '') + stageHtml + "</h4>";
+                html += "<p><strong>【視覺分鏡】</strong><br/>" + (s.visualDescription || '') + "</p>";
+                html += "<p><strong>【設定與運鏡】</strong><br/>主角：" + (s.protagonist || '') + "<br/>場景：" + (s.setting || '') + "<br/>運鏡：" + (s.camera || '') + "</p>";
+                html += "<p><strong>【聲音與字幕】</strong><br/>口白：" + (s.audio || '') + "<br/>字幕：" + (s.subtitle || '') + "<br/>配樂/氛圍：" + (s.music || '') + "</p>";
+                
+                if (s.sunoPrompt) {
+                    html += "<p><strong>【Suno 分段配樂指示】</strong><br/><span style='font-family: monospace; color: #6d28d9;'>" + s.sunoPrompt + "</span></p>";
+                }
+
+                html += "<div class='prompt-box'><p><strong>【" + selectedPlatform + " 動態影像 Prompt】</strong><br/>" + (s.platformPrompt || '') + "</p></div>";
+                html += "<div class='prompt-box'><p><strong>【Nano Banana 2 靜態圖像 Prompt (中文)】</strong><br/>" + (s.imagePromptZh || '') + "</p></div>";
+                html += "<div class='prompt-box'><p><strong>【Nano Banana 2 靜態圖像 Prompt (EN)】</strong><br/>" + (s.imagePromptEn || '') + "</p></div>";
+                html += "</div>";
+            });
+
+            const sourceHTML = header + html + footer;
+            
+            const blob = new Blob(['\ufeff', sourceHTML], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = "AI短影音腳本創作_" + new Date().toLocaleDateString() + ".doc";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Initialize history on load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadHistory();
+        });
+
+    </script>
+</body>
+</html>
